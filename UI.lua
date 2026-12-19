@@ -56,7 +56,7 @@ end
 local function CreatePanel()
     panel = CreateFrame("Frame", panelName, UIParent, "BackdropTemplate")
     panel:Hide()
-    panel:SetSize(636, 508)
+    panel:SetSize(636, 444)
     panel:SetFrameStrata("FULLSCREEN_DIALOG")
     panel:SetToplevel(true)
     panel:SetMovable(true)
@@ -214,12 +214,10 @@ local function CreatePanel()
     end)
 
     Label(panel, "GameFontNormal", "TOPLEFT", 20, -291):SetText("Profile Bindings")
-    local zone = EditBox("ForeverActionBarKeeperZoneName", 140, 119, -383, 100, "Zone name")
     local bindings = {
         { title = "Spec 1", id = "Spec1", trigger = "spec", key = 1 },
         { title = "Spec 2", id = "Spec2", trigger = "spec", key = 2 },
-        { title = "Enter Zone", id = "Zone", trigger = "zone" },
-        { title = "Leave Combat", id = "CombatEnd", trigger = "combatEnd" },
+        { title = "PvP", id = "PvP", trigger = "pvp" },
     }
     for index, binding in ipairs(bindings) do
         local y = -317 - (index - 1) * 33
@@ -283,20 +281,16 @@ local function CreatePanel()
         delete:SetEnabled(status.canManageProfiles and selected ~= nil)
         delete:SetText(confirmingDelete and "Confirm Delete" or "Delete")
 
-        bindings[3].key = Text(zone)
-        zone.prompt:SetShown(bindings[3].key == "")
         for _, binding in ipairs(bindings) do
-            local hasKey = binding.trigger ~= "zone" or binding.key:find("%S") ~= nil
-            local bound = hasKey and Keeper.GetBoundProfile(binding.trigger, binding.key)
+            local bound = Keeper.GetBoundProfile(binding.trigger, binding.key)
             binding.label:SetText(bound or "No binding")
-            binding.bind:SetEnabled(hasKey and selected ~= nil)
+            binding.bind:SetEnabled(selected ~= nil)
             binding.clear:SetEnabled(not not bound)
         end
     end
 
     UI.Refresh = Refresh
     name:HookScript("OnTextChanged", Refresh)
-    zone:HookScript("OnTextChanged", Refresh)
     panel:SetScript("OnShow", function()
         RaisePanel()
         feedback:SetText("")
@@ -306,7 +300,6 @@ local function CreatePanel()
         StopMoving()
         confirmingDelete = nil
         name:ClearFocus()
-        zone:ClearFocus()
     end)
 end
 
@@ -337,7 +330,7 @@ function UI.Initialize()
     local icon = button:CreateTexture(nil, "BACKGROUND")
     icon:SetSize(19, 19)
     icon:SetPoint("CENTER")
-    icon:SetTexture("Interface\\Icons\\INV_Misc_Note_01")
+    icon:SetTexture("Interface\\AddOns\\ForeverActionBarKeeper\\Icon.tga")
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     local border = button:CreateTexture(nil, "OVERLAY")
     border:SetSize(53, 53)

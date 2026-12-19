@@ -2,7 +2,7 @@
 local events, messages, timers, buttons = {}, {}, {}, {}
 local bars, cursor, active = {}, nil, 1
 local combat, vehicle, writes = false, false, 0
-local zone = "Training Grounds"
+local instanceType = "none"
 local unavailable, macros = {}, { [1] = "Heal", [121] = "Travel" }
 local minimapTicker
 local function InspectSecret() error("secret value inspected") end
@@ -169,7 +169,7 @@ Minimap = {
     GetEffectiveScale = UIParent.GetEffectiveScale,
 }
 GetCursorPosition = function() return minimapX, 574 end
-GetRealZoneText = function() return zone end
+IsInInstance = function() return instanceType ~= "none", instanceType end
 C_Timer = { NewTimer = function(_, callback)
     local timer = { callback = callback, Cancel = function(self) self.cancelled = true end }
     timers[#timers + 1] = timer
@@ -470,26 +470,22 @@ CheckSlot(2, 95)
 assert(Keeper.GetStatus().activeProfile == "Raid")
 ForeverActionBarKeeperClearSpec2:Click()
 
--- Zone changes use readable names, and combat-end rules wait for normal bars.
-Keeper.SetBinding("zone", "  library  ", "Exploring")
-zone = secret
+-- PvP instance changes apply the PvP profile and restore spec bars on exit.
+Keeper.SetBinding("pvp", nil, "Exploring")
+instanceType = secret
 Fire("ZONE_CHANGED_NEW_AREA")
 Tick()
 CheckSlot(2, 95)
-zone = "Library"
+instanceType = "pvp"
 Fire("ZONE_CHANGED_NEW_AREA")
 Tick()
 CheckSlot(2, 44)
 assert(Keeper.GetStatus().activeProfile == "Exploring")
-Keeper.SetBinding("combatEnd", nil, "Raid")
-combat = true
-Fire("PLAYER_REGEN_DISABLED")
-combat, vehicle = false, true
-Fire("PLAYER_REGEN_ENABLED")
+instanceType = "none"
+Fire("ZONE_CHANGED_NEW_AREA")
 Tick()
-CheckSlot(2, 44)
-vehicle = false
-Fire("UPDATE_VEHICLE_ACTIONBAR")
+assert(Keeper.GetStatus().activeProfile == nil)
+assert(Keeper.ApplyProfile("Raid"))
 Tick()
 CheckSlot(2, 95)
 assert(Keeper.GetStatus().activeProfile == "Raid")
@@ -498,5 +494,5 @@ ForeverActionBarKeeperProfileRow1:Click()
 buttons.Delete:Click()
 assert(#Keeper.GetProfiles() == 2)
 buttons["Confirm Delete"]:Click()
-assert(#Keeper.GetProfiles() == 1 and not Keeper.GetBoundProfile("zone", "Library"))
+assert(#Keeper.GetProfiles() == 1 and not Keeper.GetBoundProfile("pvp"))
 originalPrint("Forever Action Bar Keeper regression tests passed")

@@ -12,8 +12,8 @@ local groupReadable
 local pending
 local pendingProfile
 local activeProfile
-local lastZone
-local checkZone
+local inPvP
+local checkPvP
 local timer
 local restoring = false
 local dirty = {}
@@ -119,16 +119,20 @@ local function CleanText(value)
     if trimmed ~= "" then return trimmed end
 end
 
-local function UpdateZone()
-    if not checkZone or not groupReadable or not group or not GetRealZoneText then return end
-    local zone = CleanText(GetRealZoneText())
-    if not zone then return end
-    checkZone = false
-    zone = zone:lower()
-    if zone == lastZone then return end
-    lastZone = zone
-    local target = bindings.zone[zone]
-    if target and profiles[target] then QueueRestore(target) end
+local function CheckPvP()
+    if not checkPvP or not groupReadable or not group or not IsInInstance then return end
+    local _, instanceType = IsInInstance()
+    if Actions.IsSecret(instanceType) then return end
+    checkPvP = false
+    local isPvP = instanceType == "pvp" or instanceType == "arena"
+    if isPvP == inPvP then return end
+    inPvP = isPvP
+    if isPvP then
+        local target = bindings.pvp
+        if target and profiles[target] then QueueRestore(target) end
+    elseif bindings.pvp and activeProfile == bindings.pvp then
+        QueueRestore(bindings.spec[group])
+    end
 end
 
 local function RefreshUI()
@@ -147,7 +151,7 @@ local function Process()
         return
     end
 
-    UpdateZone()
+    CheckPvP()
     if pending == "restore" then
         local target = pendingProfile
         pendingProfile = nil
@@ -190,7 +194,6 @@ frame:SetScript("OnEvent", function(_, event, slot)
         db.profiles = db.profiles or {}
         db.bindings = db.bindings or {}
         db.bindings.spec = db.bindings.spec or {}
-        db.bindings.zone = db.bindings.zone or {}
         layouts, profiles, bindings = db.layouts, db.profiles, db.bindings
         if addon.UI then addon.UI.Initialize() end
         return
@@ -204,11 +207,8 @@ frame:SetScript("OnEvent", function(_, event, slot)
 
     if event == "PLAYER_SPECIALIZATION_CHANGED" and (Actions.IsSecret(slot) or slot ~= "player") then return end
     local changed = UpdateGroup()
-    if event == "ZONE_CHANGED_NEW_AREA" or event == "PLAYER_ENTERING_WORLD" then checkZone = true end
-    UpdateZone()
-    if event == "PLAYER_REGEN_ENABLED" and groupReadable and group and not pending and profiles[bindings.combatEnd] then
-        QueueRestore(bindings.combatEnd)
-    end
+    if event == "ZONE_CHANGED_NEW_AREA" or event == "PLAYER_ENTERING_WORLD" then checkPvP = true end
+    CheckPvP()
     if event == "ACTIONBAR_SLOT_CHANGED" and groupReadable and group and not changed and not pending and not activeProfile
         and Actions.IsManagedSlot(slot) and Actions.CanTrackEdits() then
         -- Full-bar refreshes (0) also occur on form and page changes.
@@ -348,12 +348,10 @@ function Keeper.DeleteProfile(name)
     if name == activeProfile or name == pendingProfile then
         return "Apply a different layout before deleting this profile."
     end
-    for _, rules in ipairs({ bindings.spec, bindings.zone }) do
-        for key, target in pairs(rules) do
-            if target == name then rules[key] = nil end
-        end
+    for key, target in pairs(bindings.spec) do
+        if target == name then bindings.spec[key] = nil end
     end
-    if bindings.combatEnd == name then bindings.combatEnd = nil end
+    if bindings.pvp == name then bindings.pvp = nil end
     profiles[name] = nil
     RefreshUI()
     return ("Deleted %s and its event bindings."):format(name)
@@ -362,12 +360,7 @@ end
 local function BindingSlot(trigger, key)
     if not bindings or Actions.IsSecret(trigger) or Actions.IsSecret(key) then return end
     if trigger == "spec" and (key == 1 or key == 2) then return bindings.spec, key end
-    if trigger == "zone" then
-        local zone = CleanText(key)
-        if zone then return bindings.zone, zone:lower() end
-    elseif trigger == "combatEnd" then
-        return bindings, "combatEnd"
-    end
+    if trigger == "pvp" then return bindings, "pvp" end
 end
 
 function Keeper.GetBoundProfile(trigger, key)
@@ -377,7 +370,7 @@ end
 
 function Keeper.SetBinding(trigger, key, name)
     local rules, index = BindingSlot(trigger, key)
-    if not rules then return "Choose an event and enter a zone name when required." end
+    if not rules then return "Choose a valid binding slot." end
     if Actions.IsSecret(name) or (name ~= nil and not profiles[name]) then return "Select a saved profile." end
     rules[index] = name
     RefreshUI()

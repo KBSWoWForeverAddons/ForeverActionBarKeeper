@@ -2,6 +2,7 @@
 ## Title: Forever Action Bar Keeper
 ## Notes: Remembers the last action bars used with each dual spec.
 ## Version: 0.1.0
+## IconTexture: Interface\AddOns\ForeverActionBarKeeper\Icon.tga
 ## SavedVariablesPerCharacter: ForeverActionBarKeeperDB
 
 Actions.lua
